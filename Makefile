@@ -1,6 +1,6 @@
 # COMP2040 ossim. Builds with gcc or clang on Linux, macOS and WSL.
 CC      ?= cc
-CFLAGS  ?= -std=c99 -Wall -Wextra -Werror -O2 -g -Iinclude
+CFLAGS  ?= -std=c99 -Wall -Wextra -Werror -O2 -g -Iinclude -fPIE
 SRC      = $(wildcard src/*.c)
 OBJ      = $(SRC:src/%.c=build/%.o)
 BIN      = ossim
