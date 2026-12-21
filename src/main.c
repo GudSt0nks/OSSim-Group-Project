@@ -24,7 +24,7 @@ static void usage(void)
            "  --quantum N         RR / MLFQ time quantum in ticks          (default 4)\n"
            "  --frames N          physical frames                          (default 64)\n"
            "  --replace NAME      fifo | lru | clock                        (default fifo)\n"
-           "  --disk NAME         fcfs | sstf | scan | clook                (default fcfs)\n"
+           "  --disk NAME         fcfs | sstf | scan | cscan | clook       (default fcfs)\n"
            "  --cylinders N       disk cylinders 0..N-1                     (default 200)\n"
            "  --head N            initial head cylinder                     (default 0)\n"
            "  --direction up|down initial head direction (SCAN, C-LOOK)     (default up)\n"

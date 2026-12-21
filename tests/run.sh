@@ -83,6 +83,8 @@ check "Disk: SCAN moving down, head 53 -> 236" \
       "$BIN workloads/disk_textbook.txt --no-paging --head 53 --direction down --disk scan" "head_movement=236"
 check "Disk: C-LOOK moving up, head 53 -> 322" \
       "$BIN workloads/disk_textbook.txt --no-paging --head 53 --direction up --disk clook" "head_movement=322"
+check "Disk: C-SCAN moving up, head 53 -> 382" \
+      "$BIN workloads/disk_textbook.txt --no-paging --head 53 --direction up --disk cscan" "head_movement=382"
 
 check "Disk busy: SSTF head 0 up -> 300" \
       "$BIN workloads/disk_busy.txt --no-paging --head 0 --direction up --disk sstf" "head_movement=300"

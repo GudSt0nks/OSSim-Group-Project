@@ -22,7 +22,7 @@ def nonnegative_int(text):
 
 def probability(text):
     value = float(text)
-    if value < 0.0 or value > 1.0:
+    if not (0.0 <= value <= 1.0):
         raise argparse.ArgumentTypeError("must be between 0 and 1")
     return value
 
@@ -76,8 +76,8 @@ def parse_args(argv):
         parser.error("--max-burst must be <= 512 (MAX_REFS)")
     if args.processes > 64:
         parser.error("--processes must be <= 64 (MAX_PROCS)")
-    if args.bursts > 64:
-        parser.error("--bursts must be <= 64 (MAX_OPS limit)")
+    if args.bursts > 43:
+        parser.error("--bursts must be <= 43 (MAX_OPS limit with io and disk between bursts)")
     if args.pages > 1024:
         parser.error("--pages must be <= 1024 (MAX_PAGES)")
     if args.window > args.pages:

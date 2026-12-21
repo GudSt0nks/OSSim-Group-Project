@@ -33,7 +33,7 @@ typedef struct config {
     int         quantum;         /* RR quantum, and the base quantum of MLFQ */
     int         frames;
     const char *replace_name;    /* fifo, lru, clock */
-    const char *disk_name;       /* fcfs, sstf, scan, clook */
+    const char *disk_name;       /* fcfs, sstf, scan, cscan, clook */
     int         cylinders;       /* cylinders are 0 .. cylinders-1 */
     int         head;            /* where the head starts */
     int         direction;       /* where it is moving at the start: +1 up, -1 down */
