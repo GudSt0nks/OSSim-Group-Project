@@ -1,0 +1,9 @@
+# Hand-computed Clock replacement case for Checkpoint 2.
+# Reference string: 0,1,2,3,0,1,4,0,1,2,3,4 with 4 frames.
+# Expected page faults under Clock: 10 (see Appendix A trace).
+# Run with:
+#   ./ossim workloads/paging_clock.txt --frames 4 --replace clock
+
+process P1 arrive=0 pages=5
+    cpu 12 refs=0,1,2,3,0,1,4,0,1,2,3,4
+end
