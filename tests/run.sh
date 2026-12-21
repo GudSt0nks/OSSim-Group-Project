@@ -84,6 +84,70 @@ check "Disk: SCAN moving down, head 53 -> 236" \
 check "Disk: C-LOOK moving up, head 53 -> 322" \
       "$BIN workloads/disk_textbook.txt --no-paging --head 53 --direction up --disk clook" "head_movement=322"
 
+check "Disk busy: SSTF head 0 up -> 300" \
+      "$BIN workloads/disk_busy.txt --no-paging --head 0 --direction up --disk sstf" "head_movement=300"
+check "Disk busy: SCAN head 0 up -> 378 (via edge 199)" \
+      "$BIN workloads/disk_busy.txt --no-paging --head 0 --direction up --disk scan" "head_movement=378"
+check "Disk busy: C-LOOK head 0 up -> 420" \
+      "$BIN workloads/disk_busy.txt --no-paging --head 0 --direction up --disk clook" "head_movement=420"
+
+GEN_TMP=${TMPDIR:-/tmp}/ossim_gen_test_$$
+mkdir -p "$GEN_TMP"
+trap 'rm -rf "$GEN_TMP"' 0
+
+check_shell() {
+    desc=$1; cmd=$2; word=$3
+    out=$(sh -c "$cmd" 2>&1) || true
+    if echo "$out" | grep -qw -- "$word"; then
+        echo "PASS  $desc"; pass=$((pass + 1))
+    else
+        echo "FAIL  $desc"
+        echo "      expected: $word"
+        echo "$out" | sed 's/^/      /'
+        fail=1
+    fi
+}
+
+check_shell "Generator: same seed produces identical file" \
+    "python3 gen/gen.py --seed 42 --processes 4 --output '$GEN_TMP/a.txt' && python3 gen/gen.py --seed 42 --processes 4 --output '$GEN_TMP/b.txt' && cmp -s '$GEN_TMP/a.txt' '$GEN_TMP/b.txt' && echo identical" \
+    "identical"
+
+check_shell "Generator: different seeds produce different output" \
+    "python3 gen/gen.py --seed 1 --processes 4 --output '$GEN_TMP/c.txt' && python3 gen/gen.py --seed 2 --processes 4 --output '$GEN_TMP/d.txt' && ! cmp -s '$GEN_TMP/c.txt' '$GEN_TMP/d.txt' && echo different" \
+    "different"
+
+check_shell "Generator: generated workload finishes 4/4 (seed 42)" \
+    "python3 gen/gen.py --seed 42 --processes 4 --output '$GEN_TMP/e.txt' && '$BIN' '$GEN_TMP/e.txt' --sched rr --quantum 2 --frames 8" \
+    "finished=4/4"
+
+check "Generated sample workloads/gen/seed1.txt finishes 4/4" \
+      "$BIN workloads/gen/seed1.txt --sched rr --quantum 2 --frames 8" "finished=4/4"
+
+gen_ok=1
+seed=1
+while [ "$seed" -le 100 ]; do
+    if ! python3 gen/gen.py --seed "$seed" --processes 4 --output "$GEN_TMP/s$seed.txt" 2>/dev/null; then
+        echo "      generator failed for seed $seed"
+        gen_ok=0
+        break
+    fi
+    out=$("$BIN" "$GEN_TMP/s$seed.txt" --sched rr --quantum 2 --frames 8 2>&1) || true
+    if ! echo "$out" | grep -qw "finished=4/4"; then
+        echo "      generated workload did not finish for seed $seed"
+        echo "$out" | sed 's/^/      /'
+        gen_ok=0
+        break
+    fi
+    seed=$((seed + 1))
+done
+if [ "$gen_ok" -eq 1 ]; then
+    echo "PASS  Generator: 100 seeds, every process finishes"
+    pass=$((pass + 1))
+else
+    echo "FAIL  Generator: 100 seeds, every process finishes"
+    fail=1
+fi
+
 echo "---"
 echo "$pass passed, $skip skipped (not implemented yet), $([ $fail = 0 ] && echo 0 || echo some) failed"
 exit $fail

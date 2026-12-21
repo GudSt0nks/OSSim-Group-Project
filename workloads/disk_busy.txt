@@ -1,0 +1,14 @@
+# Requests arrive at t=1 while A's request (t=0) is still being served.
+
+process A arrive=0 pages=1
+    disk 160
+end
+process B arrive=1 pages=1
+    disk 20
+end
+process C arrive=1 pages=1
+    disk 80
+end
+process D arrive=1 pages=1
+    disk 140
+end

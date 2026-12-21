@@ -138,15 +138,6 @@ static int  cscan_pick(const dreq_t *p, int n, int h, int *dir, int via[2])
 }
 static disk_sched_t ds_cscan = { "cscan", cscan_init, cscan_pick };
 
-static disk_sched_t *all[] = { &ds_fcfs, &ds_sstf, &ds_scan, &ds_cscan };
-
-void disk_select_sched(const char *name)
-{
-    for (size_t i = 0; i < sizeof(all) / sizeof(all[0]); i++)
-        if (strcmp(all[i]->name, name) == 0) { disk_sched = all[i]; disk_sched->init(); return; }
-    die("unknown disk scheduler '%s' (fcfs, sstf, scan, cscan)", name);
-}
-
 /* C-LOOK */
 static void clook_init(void) {}
 static int  clook_pick(const dreq_t *p, int n, int h, int *dir, int via[2])
@@ -181,13 +172,14 @@ static int  clook_pick(const dreq_t *p, int n, int h, int *dir, int via[2])
 }
 static disk_sched_t ds_clook = { "clook", clook_init, clook_pick };
 
+static disk_sched_t *all[] = { &ds_fcfs, &ds_sstf, &ds_scan, &ds_cscan, &ds_clook };
+
 void disk_select_sched(const char *name)
 {
     for (size_t i = 0; i < sizeof(all) / sizeof(all[0]); i++)
         if (strcmp(all[i]->name, name) == 0) { disk_sched = all[i]; disk_sched->init(); return; }
     die("unknown disk scheduler '%s' (fcfs, sstf, scan, cscan, clook)", name);
 }
-
 
 void disk_init(void)
 {
