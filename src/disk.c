@@ -41,26 +41,153 @@ static disk_sched_t ds_fcfs = { "fcfs", fcfs_init, fcfs_pick };
 
 /* SSTF
  * TODO: return the index with the smallest |cylinder - h|. Can a request
- * starve? Say something about it in your report (Sec. 11.2.2). */
-static void sstf_init(void) { die("disk scheduler 'sstf' is not implemented yet (src/disk.c)"); }
-static disk_sched_t ds_sstf = { "sstf", sstf_init, NULL };
+ * starve? Say something about it in your report (Sec. 11.2.2). *//* SSTF */
+static void sstf_init(void) {}
+static int  sstf_pick(const dreq_t *p, int n, int h, int *dir, int via[2])
+{
+    (void)dir; (void)via;
+    int best = 0;
+    int best_dist = abs(p[0].cylinder - h);
+    int ties = 1;
+
+    for (int i = 1; i < n; i++) {
+        int d = abs(p[i].cylinder - h);
+        if (d < best_dist) {
+            best = i;
+            best_dist = d;
+            ties = 1;
+        } else if (d == best_dist) {
+            ties++;
+            if (rand() % ties == 0) {
+                best = i;
+            }
+        }
+    }
+    return best;
+}
+static disk_sched_t ds_sstf = { "sstf", sstf_init, sstf_pick };
 
 /* SCAN */
-static void scan_init(void) { die("disk scheduler 'scan' is not implemented yet (src/disk.c)"); }
-static disk_sched_t ds_scan = { "scan", scan_init, NULL };
+static void scan_init(void) {}
+static int  scan_pick(const dreq_t *p, int n, int h, int *dir, int via[2])
+{
+    int best = -1;
+    int best_dist = 0;
 
-/* C-LOOK */
-static void clook_init(void) { die("disk scheduler 'clook' is not implemented yet (src/disk.c)"); }
-static disk_sched_t ds_clook = { "clook", clook_init, NULL };
+    for (int i = 0; i < n; i++) {
+        int diff = p[i].cylinder - h;
+        if ((*dir > 0 && diff >= 0) || (*dir < 0 && diff <= 0)) {
+            int d = abs(diff);
+            if (best < 0 || d < best_dist) {
+                best = i;
+                best_dist = d;
+            }
+        }
+    }
+    if (best >= 0) return best;
 
-static disk_sched_t *all[] = { &ds_fcfs, &ds_sstf, &ds_scan, &ds_clook };
+    via[0] = (*dir > 0) ? (cfg.cylinders - 1) : 0;
+    *dir = -*dir;
+
+    for (int i = 0; i < n; i++) {
+        int d = abs(p[i].cylinder - via[0]);
+        if (best < 0 || d < best_dist) {
+            best = i;
+            best_dist = d;
+        }
+    }
+    return best;
+}
+static disk_sched_t ds_scan = { "scan", scan_init, scan_pick };
+
+/* C-SCAN */
+static void cscan_init(void) {}
+static int  cscan_pick(const dreq_t *p, int n, int h, int *dir, int via[2])
+{
+    int best = -1;
+    int best_dist = 0;
+
+    for (int i = 0; i < n; i++) {
+        int diff = p[i].cylinder - h;
+        if ((*dir > 0 && diff >= 0) || (*dir < 0 && diff <= 0)) {
+            int d = abs(diff);
+            if (best < 0 || d < best_dist) {
+                best = i;
+                best_dist = d;
+            }
+        }
+    }
+    if (best >= 0) return best;
+
+    if (*dir > 0) {
+        via[0] = cfg.cylinders - 1;
+        via[1] = 0;
+    } else {
+        via[0] = 0;
+        via[1] = cfg.cylinders - 1;
+    }
+
+    for (int i = 0; i < n; i++) {
+        int d = abs(p[i].cylinder - via[1]);
+        if (best < 0 || d < best_dist) {
+            best = i;
+            best_dist = d;
+        }
+    }
+    return best;
+}
+static disk_sched_t ds_cscan = { "cscan", cscan_init, cscan_pick };
+
+static disk_sched_t *all[] = { &ds_fcfs, &ds_sstf, &ds_scan, &ds_cscan };
 
 void disk_select_sched(const char *name)
 {
     for (size_t i = 0; i < sizeof(all) / sizeof(all[0]); i++)
         if (strcmp(all[i]->name, name) == 0) { disk_sched = all[i]; disk_sched->init(); return; }
-    die("unknown disk scheduler '%s' (fcfs, sstf, scan, clook)", name);
+    die("unknown disk scheduler '%s' (fcfs, sstf, scan, cscan)", name);
 }
+
+/* C-LOOK */
+static void clook_init(void) {}
+static int  clook_pick(const dreq_t *p, int n, int h, int *dir, int via[2])
+{
+    (void)via;
+    int best = -1;
+    int best_dist = 0;
+
+    /* 1. Look for the closest request in the current direction. */
+    for (int i = 0; i < n; i++) {
+        int diff = p[i].cylinder - h;
+        if ((*dir > 0 && diff >= 0) || (*dir < 0 && diff <= 0)) {
+            int d = abs(diff);
+            if (best < 0 || d < best_dist) {
+                best = i;
+                best_dist = d;
+            }
+        }
+    }
+    if (best >= 0) return best;
+
+    /* 2. None ahead: wrap directly to the opposite extreme request. */
+    best = 0;
+    for (int i = 1; i < n; i++) {
+        if (*dir > 0) {
+            if (p[i].cylinder < p[best].cylinder) best = i;
+        } else {
+            if (p[i].cylinder > p[best].cylinder) best = i;
+        }
+    }
+    return best;
+}
+static disk_sched_t ds_clook = { "clook", clook_init, clook_pick };
+
+void disk_select_sched(const char *name)
+{
+    for (size_t i = 0; i < sizeof(all) / sizeof(all[0]); i++)
+        if (strcmp(all[i]->name, name) == 0) { disk_sched = all[i]; disk_sched->init(); return; }
+    die("unknown disk scheduler '%s' (fcfs, sstf, scan, cscan, clook)", name);
+}
+
 
 void disk_init(void)
 {
@@ -140,3 +267,4 @@ void disk_on_complete(void)
     /* The kernel starts the next request with disk_kick() after all events
      * of this tick, so requests that arrive now also have a chance. */
 }
+
