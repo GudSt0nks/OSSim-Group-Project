@@ -64,17 +64,19 @@ static replacer_t rep_lru = { "lru", lru_init, lru_victim, lru_on_hit, lru_on_in
 int clock_hand = 0;
 static void clock_init(void) {
     clock_hand = 0;
-    die("replacement 'clock' is not implemented yet (src/mem.c)"); 
 }
 static int clock_victim(void) {
-    for (int i = 0; i < nframes * 2; i++) {
-        int current_clock = (clock_hand + i) % nframes;
-        if (!frames[i].used || frames[i].loading) continue;
-        if (!frames[current_clock].referenced) {
-            return i;
-        }
-        else {
-            frames[current_clock].referenced = false;
+    /* The hand points at the next frame to inspect. Skip frames that are
+     * free or still loading a page; give referenced frames a second chance
+     * by clearing their bit before moving on. */
+    for (int steps = 0; steps < nframes * 2; steps++) {
+        int current = clock_hand;
+        clock_hand = (clock_hand + 1) % nframes;
+        if (!frames[current].used || frames[current].loading) continue;
+        if (frames[current].referenced) {
+            frames[current].referenced = false;
+        } else {
+            return current;
         }
     }
     return -1;
@@ -83,7 +85,9 @@ static void clock_on_hit(int f) {
     frames[f].referenced = true;
 }
 static void clock_on_install(int f) {
-    (void)f;
+    /* A newly loaded page starts with a second chance; mem_install() already
+     * sets this bit, but keep the policy's rule explicit here. */
+    frames[f].referenced = true;
 }
 
 
