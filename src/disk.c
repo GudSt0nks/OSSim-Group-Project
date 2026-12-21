@@ -58,7 +58,7 @@ static int  sstf_pick(const dreq_t *p, int n, int h, int *dir, int via[2])
             ties = 1;
         } else if (d == best_dist) {
             ties++;
-            if (rand() % ties == 0) {
+            if (rand() % ties == 0) { // break ties randomly
                 best = i;
             }
         }
