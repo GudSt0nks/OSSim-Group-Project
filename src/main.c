@@ -33,7 +33,7 @@ static void usage(void)
            "  --transfer-cost N   ticks per request once positioned         (default 1)\n"
            "  --max-ticks N       stop after N ticks                        (default %d)\n"
            "  --deadlock-every N  run deadlock_check() every N ticks        (default 0=off)\n"
-           "  --working-set  N  track working set every N ticks           (default 0=off)\n"
+           "  --working-set N     working-set window in page references    (default 0=off)\n"
            "  --no-paging         disable demand paging (no page faults)\n"
            "  --trace             print every state change\n"
            "  --gantt             print the compressed CPU timeline\n"
@@ -67,7 +67,7 @@ int main(int argc, char **argv)
         .seek_cost = 1, .seek_speed = 10, .transfer_cost = 1,
         .max_ticks = MAX_TICKS_DEF, .deadlock_interval = 0,
         .paging = true, .trace = false, .gantt = false, .csv_path = NULL,
-        .track_ws_every = 0
+        .working_set = 0
     };
 
     for (int i = 1; i < argc; i++) {
@@ -95,7 +95,7 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--trace"))          cfg.trace = true;
         else if (!strcmp(a, "--gantt"))          cfg.gantt = true;
         else if (!strcmp(a, "--csv"))            cfg.csv_path = need_str(argc, argv, &i);
-        else if (!strcmp(a, "--working-set "))   cfg.track_ws_every = need_int(argc, argv, &i);
+        else if (!strcmp(a, "--working-set"))    cfg.working_set = need_int(argc, argv, &i);
         else if (a[0] == '-')                    die("unknown option '%s' (try --help)", a);
         else if (!cfg.workload_path)             cfg.workload_path = a;
         else                                     die("unexpected argument '%s'", a);
@@ -103,6 +103,7 @@ int main(int argc, char **argv)
     if (!cfg.workload_path) { usage(); return 1; }
     if (cfg.quantum <= 0) die("--quantum must be positive");
     if (cfg.max_ticks <= 0) die("--max-ticks must be positive");
+    if (cfg.working_set < 0) die("--working-set must be >= 0");
 
     workload_load(cfg.workload_path);
     event_init();

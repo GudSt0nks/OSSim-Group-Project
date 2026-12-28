@@ -34,6 +34,7 @@
 #include "mem.h"
 #include "disk.h"
 #include "sync.h"
+#include "working_set.h"
 
 pcb_t *running = NULL;
 long   ctx_switches = 0;
@@ -74,6 +75,8 @@ void kernel_init(void)
         pcb_t *p = &procs[i];
         p->state = P_NEW; p->cur = 0;
         p->first_run = -1; p->finish = -1;
+        p->ref_count = 0; p->working_set = 0; p->ref_recorded = false;
+        memset(p->last_ref, 0, sizeof(p->last_ref));
         for (int k = 0; k < p->nops; k++) {
             p->ops[k].remaining = p->ops[k].type == OP_CPU ? p->ops[k].length : 0;
             p->ops[k].ref_pos = 0;
@@ -95,6 +98,7 @@ static void kernel_terminate(pcb_t *p)
     mem_release(p);
     finished++;
     trace("P%d (%s) terminated", p->pid, p->name);
+    working_set_process_exit();
 }
 
 /* Kill p to break a deadlock. p must be blocked on a semaphore or a
@@ -119,6 +123,7 @@ void kernel_abort(pcb_t *p)
     for (int i = 0; i < nres; i++)
         if (resources[i].allocated[p->pid] > 0)
             res_release(p, &resources[i], resources[i].allocated[p->pid]);
+    working_set_process_exit();
 }
 
 /* p has finished its current op. Move on until p has cpu work, blocks or
@@ -244,6 +249,10 @@ static void execute_tick(void)
     if (!op || op->type != OP_CPU) die("P%d is RUNNING without a CPU op", p->pid);
 
     int page = proc_peek_ref(p), frame;
+    if (!p->ref_recorded) {
+        working_set_record_ref(p, page);
+        p->ref_recorded = true;
+    }
     if (cfg.paging && !p->page_table[page].valid && usable_frames() == 0) {
         /* Every frame is loading a page, so nothing can be evicted. The
          * kernel spends the tick on the fault and the process waits. */
@@ -269,6 +278,7 @@ static void execute_tick(void)
     }
 
     proc_consume_ref(p);
+    p->ref_recorded = false;
     op->remaining--;
     p->cpu_time++;
     cpu_busy_ticks++;
@@ -300,6 +310,9 @@ void kernel_run(void)
         deliver_events();
         wake_frame_waiters();
         disk_kick();          /* after all the events, so they all compete */
+
+        /* Extension: working-set tracking and load control. */
+        working_set_tick();
 
         if (running && sched->should_preempt(running)) {
             trace("preempt P%d", running->pid);

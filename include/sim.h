@@ -46,7 +46,7 @@ typedef struct config {
     bool        trace;           /* --trace */
     bool        gantt;           /* --gantt */
     const char *csv_path;        /* --csv */
-    int         track_ws_every;  /* tracking interval to determine the working set */
+    int         working_set;     /* working-set window in page references, 0 = off */
 } config_t;
 
 extern config_t cfg;   /* filled in by main() */

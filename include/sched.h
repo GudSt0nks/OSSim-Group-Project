@@ -27,6 +27,8 @@ typedef struct scheduler {
     void   (*on_dispatch)(pcb_t *p);
     void   (*on_tick)(pcb_t *running);
     int    (*ready_count)(void);
+    pcb_t *(*ready_at)(int i);        /* ready queue element i, 0 = first */
+    bool   (*remove_ready)(pcb_t *p); /* remove p from the ready queue */
 } scheduler_t;
 
 extern scheduler_t *sched;   /* the scheduler chosen with --sched */

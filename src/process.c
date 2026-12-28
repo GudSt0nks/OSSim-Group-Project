@@ -64,6 +64,7 @@ const char *pstate_name(pstate_t s)
     case P_RUNNING:    return "RUNNING";
     case P_WAITING:    return "WAITING";
     case P_TERMINATED: return "TERMINATED";
+    case P_SUSPENDED:  return "SUSPENDED";
     }
     return "?";
 }

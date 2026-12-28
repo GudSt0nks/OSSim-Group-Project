@@ -74,6 +74,12 @@ typedef struct pcb {
     int      page_faults;
     int      disk_requests;
     int      dispatches;
+
+    /* Extension (working set)  */
+    int      ref_count;       /* reference clock for this process */
+    int      working_set;     /* n of pages used recently */
+    int      last_ref[MAX_PAGES]; /* ref_count of the last reference to each page */
+    bool     ref_recorded;    /* current reference already counted */
 } pcb_t;
 
 extern pcb_t procs[MAX_PROCS];

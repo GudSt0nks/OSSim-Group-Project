@@ -25,10 +25,12 @@ static pcb_t *fcfs_pick(void)                { return q_pop(&fcfs_q); }
 static void   fcfs_on_dispatch(pcb_t *p)     { (void)p; }
 static void   fcfs_on_tick(pcb_t *r)         { (void)r; }
 static int    fcfs_ready_count(void)         { return q_size(&fcfs_q); }
+static pcb_t *fcfs_ready_at(int i)           { return q_at(&fcfs_q, i); }
+static bool   fcfs_remove_ready(pcb_t *p)    { return q_remove(&fcfs_q, p); }
 
 static scheduler_t sched_fcfs = {
     "fcfs", fcfs_init, fcfs_enqueue, fcfs_should_preempt, fcfs_pick,
-    fcfs_on_dispatch, fcfs_on_tick, fcfs_ready_count
+    fcfs_on_dispatch, fcfs_on_tick, fcfs_ready_count, fcfs_ready_at, fcfs_remove_ready
 };
 
 /* RR */
@@ -40,6 +42,8 @@ static pcb_t *rr_pick(void)            { return q_pop(&rr_q); }
 static void   rr_on_dispatch(pcb_t *p) { p->quantum_used = 0; }
 static void   rr_on_tick(pcb_t *r)     { r->quantum_used++; }
 static int    rr_ready_count(void)     { return q_size(&rr_q); }
+static pcb_t *rr_ready_at(int i)       { return q_at(&rr_q, i); }
+static bool   rr_remove_ready(pcb_t *p){ return q_remove(&rr_q, p); }
 
 /* Preempt when the quantum is used up and someone else is ready. If nobody
  * is ready, the process keeps the CPU and starts a new quantum, so a process
@@ -53,7 +57,7 @@ static bool rr_should_preempt(pcb_t *r)
 
 static scheduler_t sched_rr = {
     "rr", rr_init, rr_enqueue, rr_should_preempt, rr_pick,
-    rr_on_dispatch, rr_on_tick, rr_ready_count
+    rr_on_dispatch, rr_on_tick, rr_ready_count, rr_ready_at, rr_remove_ready
 };
 
 /* SJF
@@ -71,10 +75,12 @@ static pcb_t  *sjf_pick(void)              { return q_pop_min(&sjf_q, proc_burst
 static void   sjf_on_dispatch(pcb_t *p)    { (void)p; }
 static void   sjf_on_tick(pcb_t *r)        { (void)r; }
 static int    sjf_ready_count(void)        { return q_size(&sjf_q); }
+static pcb_t *sjf_ready_at(int i)          { return q_at(&sjf_q, i); }
+static bool   sjf_remove_ready(pcb_t *p)   { return q_remove(&sjf_q, p); }
 
 static scheduler_t sched_sjf = {
     "sjf", sjf_init, sjf_enqueue, sjf_should_preempt, sjf_pick,
-    sjf_on_dispatch, sjf_on_tick, sjf_ready_count
+    sjf_on_dispatch, sjf_on_tick, sjf_ready_count, sjf_ready_at, sjf_remove_ready
 };
 
 /* SRTF
@@ -88,6 +94,8 @@ static pcb_t *srtf_pick(void)               { return q_pop_min(&srtf_q, proc_bur
 static void   srtf_on_dispatch(pcb_t *p)    { (void)p; }
 static void   srtf_on_tick(pcb_t *r)        { (void)r; }
 static int    srtf_ready_count(void)        { return q_size(&srtf_q); }
+static pcb_t *srtf_ready_at(int i)          { return q_at(&srtf_q, i); }
+static bool   srtf_remove_ready(pcb_t *p)   { return q_remove(&srtf_q, p); }
 
 static bool srtf_should_preempt(pcb_t *r)
 {
@@ -97,7 +105,7 @@ static bool srtf_should_preempt(pcb_t *r)
 
 static scheduler_t sched_srtf = {
     "srtf", srtf_init, srtf_enqueue, srtf_should_preempt, srtf_pick,
-    srtf_on_dispatch, srtf_on_tick, srtf_ready_count
+    srtf_on_dispatch, srtf_on_tick, srtf_ready_count, srtf_ready_at, srtf_remove_ready
 };
 
 /* PRIO
@@ -113,6 +121,8 @@ static pcb_t *prio_pick(void)            { return q_pop_min(&prio_q, get_priorit
 static void   prio_on_dispatch(pcb_t *p) { (void)p; }
 static void   prio_on_tick(pcb_t *r)     { (void)r; }
 static int    prio_ready_count(void)     { return q_size(&prio_q); }
+static pcb_t *prio_ready_at(int i)       { return q_at(&prio_q, i); }
+static bool   prio_remove_ready(pcb_t *p){ return q_remove(&prio_q, p); }
 
 static bool prio_should_preempt(pcb_t *r)
 {
@@ -122,7 +132,7 @@ static bool prio_should_preempt(pcb_t *r)
 
 static scheduler_t sched_prio = {
     "prio", prio_init, prio_enqueue, prio_should_preempt, prio_pick,
-    prio_on_dispatch, prio_on_tick, prio_ready_count
+    prio_on_dispatch, prio_on_tick, prio_ready_count, prio_ready_at, prio_remove_ready
 };
 
 /* MLFQ
@@ -155,6 +165,8 @@ static void mlfq_on_tick(pcb_t *r) {
 }
 
 static int mlfq_ready_count(void) { return q_size(&mlfq_q); }
+static pcb_t *mlfq_ready_at(int i) { return q_at(&mlfq_q, i); }
+static bool mlfq_remove_ready(pcb_t *p) { return q_remove(&mlfq_q, p); }
 
 static bool mlfq_should_preempt(pcb_t *r)
 {
@@ -170,7 +182,7 @@ static bool mlfq_should_preempt(pcb_t *r)
 
 static scheduler_t sched_mlfq = {
     "mlfq", mlfq_init, mlfq_enqueue, mlfq_should_preempt, mlfq_pick,
-    mlfq_on_dispatch, mlfq_on_tick, mlfq_ready_count
+    mlfq_on_dispatch, mlfq_on_tick, mlfq_ready_count, mlfq_ready_at, mlfq_remove_ready
 };
 
 static scheduler_t *all[] = {
