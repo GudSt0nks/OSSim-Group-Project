@@ -31,7 +31,7 @@ typedef struct op {
     int       ref_pos;        /* next reference */
 } op_t;
 
-typedef enum { P_NEW, P_READY, P_RUNNING, P_WAITING, P_TERMINATED } pstate_t;
+typedef enum { P_NEW, P_READY, P_RUNNING, P_WAITING, P_TERMINATED, P_SUSPENDED } pstate_t;
 
 typedef enum {
     W_NONE, W_IO, W_PAGE, W_DISK, W_SEM, W_RES

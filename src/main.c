@@ -33,7 +33,7 @@ static void usage(void)
            "  --transfer-cost N   ticks per request once positioned         (default 1)\n"
            "  --max-ticks N       stop after N ticks                        (default %d)\n"
            "  --deadlock-every N  run deadlock_check() every N ticks        (default 0=off)\n"
-           "  --track-ws-every N  track working set every N ticks           (default 0=off)\n"
+           "  --working-set  N  track working set every N ticks           (default 0=off)\n"
            "  --no-paging         disable demand paging (no page faults)\n"
            "  --trace             print every state change\n"
            "  --gantt             print the compressed CPU timeline\n"
@@ -95,7 +95,7 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--trace"))          cfg.trace = true;
         else if (!strcmp(a, "--gantt"))          cfg.gantt = true;
         else if (!strcmp(a, "--csv"))            cfg.csv_path = need_str(argc, argv, &i);
-        else if (!strcmp(a, "--track-ws-every")) cfg.track_ws_every = need_int(argc, argv, &i);
+        else if (!strcmp(a, "--working-set "))   cfg.track_ws_every = need_int(argc, argv, &i);
         else if (a[0] == '-')                    die("unknown option '%s' (try --help)", a);
         else if (!cfg.workload_path)             cfg.workload_path = a;
         else                                     die("unexpected argument '%s'", a);
