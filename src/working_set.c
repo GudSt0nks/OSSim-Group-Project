@@ -6,6 +6,7 @@
  * of distinct pages referenced in the last cfg.working_set references.
  * Load control is checked every cfg.working_set references system-wide.
  */
+#include <stdio.h>
 #include "working_set.h"
 #include "kernel.h"
 #include "mem.h"
@@ -13,12 +14,28 @@
 
 static int refs_since_check = 0;
 
+/* With --trace, print the working set of p after its latest reference. */
+static void trace_working_set(const pcb_t *p, int page)
+{
+    if (!cfg.trace) return;
+    char list[MAX_PAGES * 5 + 1] = "";   /* page numbers have at most 4 digits */
+    int len = 0, size = 0;
+    for (int pg = 0; pg < p->pages; pg++) {
+        int last = p->last_ref[pg];
+        if (last <= 0 || last <= p->ref_count - cfg.working_set) continue;
+        len += snprintf(list + len, sizeof(list) - (size_t)len, "%s%d", size ? "," : "", pg);
+        size++;
+    }
+    trace("P%d ref %d page %d: WS={%s} size=%d", p->pid, p->ref_count, page, list, size);
+}
+
 void working_set_record_ref(pcb_t *p, int page)
 {
     if (cfg.working_set <= 0 || !p || page < 0 || page >= p->pages) return;
     p->ref_count++;
     p->last_ref[page] = p->ref_count;
     refs_since_check++;
+    trace_working_set(p, page);
 }
 
 void track_working_set(void)
@@ -146,7 +163,7 @@ static void reevaluate(void)
     bool suspended_now[MAX_PROCS + 1] = { false };
     int total = total_working_set();
 
-    while (total >= nframes && active_count() > 1) {
+    while (total > nframes && active_count() > 1) {
         pcb_t *victim = determine_process();
         if (!victim) break; /* retry at the next interval */
         int ws = victim->working_set;
@@ -158,9 +175,39 @@ static void reevaluate(void)
     restore_suspended(&total, suspended_now);
 }
 
+/* True if nothing can run and no io, disk or page request will finish. */
+static bool is_stalled(void)
+{
+    if (running || sched->ready_count() > 0) return false;
+    for (int i = 0; i < nprocs; i++) {
+        const pcb_t *p = &procs[i];
+        if (p->state == P_WAITING && p->wait_reason != W_SEM && p->wait_reason != W_RES)
+            return false;
+    }
+    return true;
+}
+
+/* Resume the suspended process with the smallest working set, even if it
+ * does not fit: it may hold the lock that the others are waiting for. */
+static void resume_smallest(void)
+{
+    pcb_t *best = NULL;
+    for (int i = 0; i < nprocs; i++) {
+        pcb_t *p = &procs[i];
+        if (p->state != P_SUSPENDED) continue;
+        if (!best || p->working_set < best->working_set) best = p;
+    }
+    if (best) restore_process(best->pid);
+}
+
 void working_set_tick(void)
 {
-    if (cfg.working_set <= 0) return;
+    if (cfg.working_set <= 0 || !cfg.paging) return;
+    if (is_stalled()) {
+        resume_smallest();
+        refs_since_check = 0;   /* let it run before the next check */
+        return;
+    }
     if (refs_since_check < cfg.working_set) return;
     refs_since_check = 0;
     track_working_set();
@@ -169,7 +216,7 @@ void working_set_tick(void)
 
 void working_set_process_exit(void)
 {
-    if (cfg.working_set <= 0) return;
+     if (cfg.working_set <= 0 || !cfg.paging) return;
     track_working_set();
     int total = total_working_set();
     restore_suspended(&total, NULL);

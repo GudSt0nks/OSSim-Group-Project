@@ -1,0 +1,26 @@
+# Hand-computed lock case: window 2, 3 frames, LRU, FCFS, free seeks.
+#   ./ossim workloads/lock_control.txt --working-set 2 --frames 3 \
+#           --replace lru --seek-cost 0 --max-ticks 1000 --trace
+#
+# t=0-6    same as load_control.txt. A is suspended at t=6, holding R
+# t=10     B finishes its burst and blocks on R. Nothing can run
+# t=11     A is resumed so that it can release R. A page 1 fault, t=12 hit
+# t=13     A page 0 fault, evicts B page 0, t=14 hit
+# t=15-17  A hits pages 1, 0, 1, releases R and finishes. B gets R
+# t=18     B page 0 fault, t=19 hit, and B finishes
+# Total: 7 faults (A 4, B 3), 20 ticks.
+
+resource R 1
+
+process A arrive=0 pages=2
+    acquire R 1
+    cpu 6 refs=0,1,0,1,0,1
+    release R 1
+end
+
+process B arrive=0 pages=2
+    cpu 6 refs=0,1,0,1,0,1
+    acquire R 1
+    cpu 1 refs=0
+    release R 1
+end

@@ -1,0 +1,10 @@
+# Textbook working-set example, window = 10 references.
+# Working set = distinct pages among the last 10 references.
+#   after ref 10: last ten = 2 6 1 5 7 7 7 7 5 1 -> {1,2,5,6,7}, size 5
+#   after ref 26: last ten = 3 4 4 4 3 4 3 4 4 4 -> {3,4},       size 2
+# Run with:
+#   ./ossim workloads/working_set.txt --working-set 10 --trace
+
+process P1 arrive=0 pages=8
+    cpu 26 refs=2,6,1,5,7,7,7,7,5,1,6,2,3,4,1,2,3,4,4,4,3,4,3,4,4,4
+end

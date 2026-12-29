@@ -93,6 +93,37 @@ check "Disk busy: SCAN head 0 up -> 378 (via edge 199)" \
 check "Disk busy: C-LOOK head 0 up -> 420" \
       "$BIN workloads/disk_busy.txt --no-paging --head 0 --direction up --disk clook" "head_movement=420"
 
+# --- theme 1: working set and load control ---------------------------------
+WS="$BIN workloads/working_set.txt --working-set 10 --trace"
+check "Working set: window 10, after ref 10 -> {1,2,5,6,7} (textbook)" \
+      "$WS" "P1 ref 10 page 1: WS={1,2,5,6,7} size=5"
+check "Working set: window 10, after ref 26 -> {3,4} (textbook)" \
+      "$WS" "P1 ref 26 page 4: WS={3,4} size=2"
+
+LC="$BIN workloads/load_control.txt --working-set 2 --frames 3 --replace lru --seek-cost 0 --trace"
+check "Load control: 2+2 pages > 3 frames, A suspended at t=6 (hand-computed)" \
+      "$LC" "\[t= *6\] P1 (A) READY -> SUSPENDED"
+check "Load control: A resumed at t=10 when B exits (hand-computed)" \
+      "$LC" "\[t= *10\] P1 (A) SUSPENDED -> READY"
+check "Load control: 6 page faults (hand-computed)" "$LC" "page_faults=6"
+check "Load control: finishes in 18 ticks (hand-computed)" "$LC" "ticks=18 finished=2/2"
+
+# 2+2 pages fit exactly in 4 frames, so nobody is suspended: 4 faults, not 6.
+check "Load control: exact fit in 4 frames, no suspension -> 4 faults (hand-computed)" \
+      "$BIN workloads/load_control.txt --working-set 2 --frames 4 --replace lru --seek-cost 0" "page_faults=4"
+
+# A is suspended while it holds the lock that B needs. It must be resumed.
+LK="$BIN workloads/lock_control.txt --working-set 2 --frames 3 --replace lru --seek-cost 0 --max-ticks 1000 --trace"
+check "Load control: lock holder A resumed at t=11 when all are stuck (hand-computed)" \
+      "$LK" "\[t= *11\] P1 (A) SUSPENDED -> READY"
+check "Load control: lock workload finishes in 20 ticks (hand-computed)" \
+      "$LK" "ticks=20 finished=2/2"
+check "Load control: lock workload has 7 page faults (hand-computed)" "$LK" "page_faults=7"
+
+# Without paging nobody is suspended: RR q=2 runs A B A B A B.
+check "Load control: off with --no-paging -> 6 context switches (hand-computed)" \
+      "$BIN workloads/load_control.txt --sched rr --quantum 2 --working-set 2 --frames 3 --no-paging" "context_switches=6"
+
 GEN_TMP=${TMPDIR:-/tmp}/ossim_gen_test_$$
 mkdir -p "$GEN_TMP"
 trap 'rm -rf "$GEN_TMP"' 0

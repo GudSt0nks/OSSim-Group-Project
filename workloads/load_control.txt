@@ -1,0 +1,25 @@
+# Hand-computed load control case: window 2, 3 frames, LRU, FCFS.
+# Seeks are free, so a fault at tick t has its page in memory at t+1.
+#   ./ossim workloads/load_control.txt --working-set 2 --frames 3 \
+#           --replace lru --seek-cost 0 --trace
+#
+# t=0      A page 0 fault
+# t=1      B page 0 fault
+# t=2      check: working sets 1 + 1 = 2, fits in 3. A page 0 hit
+# t=3      A page 1 fault, the last free frame is used
+# t=4      B page 0 hit
+# t=5      B page 1 fault, evicts A page 0
+# t=6      check: 2 + 2 = 4 > 3. A is first in the ready queue: suspend A
+# t=6-10   B runs alone and finishes. A resumes at t=10 (2 fits in 3)
+# t=11     A page 1 fault (its frames were released), t=12 hit
+# t=13     A page 0 fault, t=14 hit
+# t=15-17  A hits pages 1, 0, 1 and finishes
+# Total: 6 faults (A 4, B 2), 18 ticks, 1 suspension.
+
+process A arrive=0 pages=2
+    cpu 6 refs=0,1,0,1,0,1
+end
+
+process B arrive=0 pages=2
+    cpu 6 refs=0,1,0,1,0,1
+end
